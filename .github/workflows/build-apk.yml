@@ -1,5 +1,5 @@
 # Put this file in your repo at: .github/workflows/build-apk.yml
-# Also upload daly-offline.zip to the repo root (do not unzip it).
+# Also upload daly-offline.zip to the repo root (do not unzip it). daly-offline.zip must include ci/debug.keystore.
 name: Build APK
 on:
   workflow_dispatch:
@@ -20,6 +20,8 @@ jobs:
       - run: cd app && npx cap add android
       - run: cd app && python3 add_permissions.py
       - run: cd app && npx cap sync android
+      - name: Use a fixed debug signing key (so every build updates the last one instead of needing a fresh install)
+        run: mkdir -p ~/.android && cp app/ci/debug.keystore ~/.android/debug.keystore
       - run: cd app/android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
