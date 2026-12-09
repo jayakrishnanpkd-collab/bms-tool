@@ -8,6 +8,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Unzip the app if it was committed as a zip instead of its extracted files
+        run: for z in *.zip; do [ -f "$z" ] && unzip -o "$z" && rm "$z"; done; true
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - uses: actions/setup-java@v4
