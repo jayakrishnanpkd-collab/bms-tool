@@ -1,0 +1,7 @@
+{
+  "appId": "in.batterymonitor.dalybms",
+  "appName": "Battery BMS Tool",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "plugins": { "BluetoothLe": { "displayStrings": { "scanning": "Looking for the battery…", "cancel": "Cancel", "availableDevices": "Batteries found", "noDeviceFound": "No battery found" } } }
+}
