@@ -145,6 +145,30 @@ the BMS (100 Ah shown in brackets).
 | Cell over-voltage | 3.500–3.550 V (56.0–56.8) | 3.550–3.600 V (56.8–57.6) | 3.600–3.650 V (57.6–58.4) | 3.350–3.420 V (53.6–54.7) |
 | Cell under-voltage | 2.900–3.000 V (46.4–48.0) | 2.700–2.850 V (43.2–45.6) | 2.500–2.700 V (40.0–43.2) | 3.000–3.100 V (48.0–49.6) |
 
+### Best single values (v104)
+
+**Use recommended**, **Fix to recommended** and **Set all best values** write these exact values. Pack values are worked
+out from the cell count, current limits from the rated capacity (16S 100 Ah shown).
+
+| Setting | Level 1 | Level 2 | Level 3 | Comes back at |
+|---|---|---|---|---|
+| Cell over-voltage | 3.550 V | 3.600 V | 3.650 V | 3.400 V |
+| Pack over-voltage | 56.0 V | 57.6 V | 58.4 V | 54.4 V |
+| Cell under-voltage | 3.000 V | 2.800 V | 2.600 V | 3.100 V |
+| Pack under-voltage | 48.0 V | 44.8 V | 41.6 V | 49.6 V |
+| Charge over-current | 70 A | 80 A | 90 A | – |
+| Discharge over-current | 100 A | 110 A | 120 A | – |
+| Charge high temperature | 45 °C | 50 °C | 55 °C | 40 °C |
+| Charge low temperature | 5 °C | 2 °C | 0 °C | 10 °C |
+| Discharge high temperature | 50 °C | 55 °C | 58 °C | 45 °C |
+| Discharge low temperature | −10 °C | −15 °C | −20 °C | −5 °C |
+| Cell voltage difference | 200 mV | 500 mV | 800 mV | 100 mV |
+| Temperature difference | 10 °C | 15 °C | 25 °C | 7 °C |
+| Low charge level | 20 % | 10 % | 5 % | 25 % |
+
+Balancing: start 3.40 V, start difference 0.02 V, current 1.0 A, cut-off 3.60 V. Never set a current limit above the
+rating printed on the BMS label.
+
 ### Current (C-rate × rated capacity; 100 Ah in brackets)
 
 | Setting | Level 1 | Level 2 | Level 3 |
@@ -247,7 +271,8 @@ When some values are outside the suggested range, the summary at the top shows *
 - The app works out a **safe order** (for example lowering Level 2 before Level 1, so the levels never cross).
 - It writes one value at a time, reads each one back, and **stops at the first problem**; anything not attempted is
   listed.
-- Each value moves to the middle of its suggested range.
+- Each value moves to the best value in its suggested range (protection delays: the middle of the range).
+- **Set all best values** also moves values that are inside the range but not at the best value.
 
 ## Backups, restore and service report
 

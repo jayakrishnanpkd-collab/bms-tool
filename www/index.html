@@ -4029,7 +4029,7 @@ setInterval(() => {
    v97: clean layout -- collapsible sections with a status chip each, compact live tiles, current limits with
    capacity-scaled safe limits and suggested ranges, one edit sheet (with the from/to change and why it matters) and a
    tidy result sheet instead of a raw alert. The write path itself (edWrite, shared with the dashboard) is unchanged. */
-var TK_VERSION = 'v103';
+var TK_VERSION = 'v104';
 const TK_SEC = [
   ['Cell voltage', [
     ['Cell over-voltage', [0x8B, 0x8C, 0x1C3, 0x132]], ['Cell under-voltage', [0x8D, 0x8E, 0x1C6, 0x136]]]],
@@ -4095,6 +4095,26 @@ const TK_PREF = {
   // the ceiling must reach the top-of-charge cell voltage (the cell over-voltage Level 2 band), not sit just above start.
   0x1FB: [3.55, 3.6]
 };
+// v104: the exact value "Use recommended" and "Set best values" write, one per setting, always inside the range above. It was the
+// middle of each range, which put the cell warning at 3.53 V: a healthy pack passes that at the end of most full charges,
+// so it raised needless alarms. Pack over-voltage Level 1 is kept at 3.50 V per cell because inverters that follow the BMS
+// taper the charge there, which leaves the cell levels free to catch one high cell. Settings not listed use the middle.
+var TK_BEST = {
+  0x8B: 3550, 0x8C: 3600, 0x1C3: 3650, 0x132: 3400, 0x8D: 3000, 0x8E: 2800, 0x1C6: 2600, 0x136: 3100,
+  0x97: 45, 0x98: 50, 0x1CF: 55, 0x14C: 40, 0x99: 5, 0x9A: 2, 0x1D2: 0, 0x150: 10,
+  0x9B: 50, 0x9C: 55, 0x1D5: 58, 0x154: 45, 0x9D: -10, 0x9E: -15, 0x1D8: -20, 0x158: -5,
+  0x9F: 200, 0xA0: 500, 0x1DB: 800, 0x15C: 100, 0xA1: 10, 0xA2: 15, 0x1DE: 25, 0x160: 7,
+  0x162: 20, 0x163: 10, 0x1E1: 5, 0x164: 25,
+  0x11A: 3.4, 0x11B: 0.02, 0x11C: 1, 0x1FB: 3.6
+};
+var TK_BEST_PACK = { 0x8F: 3500 };                                  // per cell, where the pack differs from the cell value
+var TK_BEST_CUR = { 0x140: 0.7, 0x141: 0.8, 0x143: 0.9, 0x145: 1.0, 0x146: 1.1, 0x148: 1.2 };   // x rated capacity
+function tkBestRaw(k){
+  if (TK_BEST_CUR[k]) return tkCapKnown() ? tkCap() * TK_BEST_CUR[k] : undefined;
+  const ck = PACK_FROM_CELL[k]; if (ck === undefined) return TK_BEST[k];
+  if (!tkCellsKnown()) return undefined;
+  const c = TK_BEST_PACK[k] || TK_BEST[ck]; return c === undefined ? undefined : c * tkCellCount() / 1000;
+}
 // v99: hard safe limits tightened to the cell datasheet where the shared table was wider (offline app only; the online
 // dashboard keeps its own ED limits). Display units (mV, °C). Values outside these show red and need confirmation.
 var TK_SAFE = {
@@ -4329,7 +4349,7 @@ function techRender(){
         if (st === 'warn') warn++; if (st === 'bad') bad++; if (st === 'crit') crit++;
         const lbl = multi ? (it[2] ? it[2][i] : (it[0] === 'Low charge level' ? TK_LBL_SOC : TK_LBL)[i]) : it[0];
         const val = v === undefined ? '<b class="na">' + (edCur(e) ? 'Not set' : '—') + '</b>' : '<b class="' + (st === 'crit' ? 'bad' : st) + '">' + (st === 'crit' ? '⚠ ' : '') + tkShow(e, v) + '</b>';
-        rows += '<div class="tkr" data-tk="open" data-k="' + k + '"><span>' + lbl + (pf ? '<small>suggested ' + tkRng(e, pf) + '</small>' : '') + '</span>' + val + '<i>›</i></div>';
+        rows += '<div class="tkr" data-tk="open" data-k="' + k + '"><span>' + lbl + (pf ? '<small>suggested ' + tkRng(e, pf) + (tkBestRaw(k) !== undefined ? ', best ' + tkShow(e, tkMid(e, pf)) : '') + '</small>' : '') + '</span>' + val + '<i>›</i></div>';
       });
       body += multi ? '<div class="tki"><div class="tkit">' + it[0] + '</div>' + rows + '</div>' : rows;
     });
@@ -4344,6 +4364,7 @@ function techRender(){
   const sum = '<div class="tksum"><div class="tksumt"><b>Battery settings</b><span>' + (tkCellsKnown() ? cells + 'S' : 'cells ?') + ' · ' + (tkCapKnown() ? Math.round(cap) + ' Ah' : 'capacity not set in BMS') + '</span></div>' +
     '<p class="' + (tkCritN ? 'bad' : total ? 'warn' : 'ok') + '">' + (tkCritN ? '⚠ ' + tkCritN + ' critical value' + (tkCritN > 1 ? 's' : '') + ' -- fix first: ' + critSecs.join(', ') + (probs.length ? '. Also check: ' + probs.join(', ') : '') : total ? total + ' value' + (total > 1 ? 's' : '') + ' to check: ' + probs.join(', ') : 'Everything is inside the suggested range') + '</p>' +
     (tkFixPlanKeys().length ? '<button type="button" class="btn tkfix" data-tk="fixall">Fix ' + tkFixPlanKeys().length + ' to recommended</button>' : '') +
+    (tkBestKeys().length > tkFixPlanKeys().length ? '<button type="button" class="tkb tkbest" data-tk="bestall" style="width:100%;margin:8px 0 10px">Set all best values (' + tkBestKeys().length + ')</button>' : '') +
     '<div class="tkacts"><button type="button" class="tkb" data-tk="read">Read again</button><button type="button" class="tkb" data-tk="backups">Backups</button><button type="button" class="tkb" data-tk="report">Report</button></div></div>';
   b.innerHTML = sum + tkLiveCard() + h + '<p class="tkfoot">Tap a section to open it, then tap a value to change it. · App ' + TK_VERSION + '</p>';
 }
@@ -4424,7 +4445,9 @@ setInterval(() => {
 /* ===== v101: shared helpers for planned, multi-value writes ===== */
 var tkBatch = null;            // set while a plan runs: edSay is captured instead of popping one sheet per value
 function tkMid(e, pf){
-  const st = tkStep(e), m = (pf[0] + pf[1]) / 2;
+  const st = tkStep(e), bv = tkBestRaw(e[0]);
+  if (bv !== undefined) return Number(tkFmt(e, Math.min(pf[1], Math.max(pf[0], bv))));
+  const m = (pf[0] + pf[1]) / 2;
   if (e[2] === 'b') return Math.round(m);
   return Number(tkFmt(e, Math.round(m / st) * st));
 }
@@ -4448,6 +4471,16 @@ function tkFixPlanKeys(){
   const ks = [];
   TK_SEC.forEach(sec => sec[1].forEach(it => it[1].forEach(k => { const e = tkE(k); if (!e || edVals[k] === undefined) return; const st = tkState(e); if ((st === 'warn' || st === 'bad' || st === 'crit') && tkPref(k)) ks.push(k); })));
   return ks;
+}
+// Values inside their range but not at the best value. Protection delays and anything without a best value are left alone.
+function tkBestKeys(){
+  const ks = tkFixPlanKeys();
+  TK_SEC.forEach(sec => sec[1].forEach(it => it[1].forEach(k => { const e = tkE(k), pf = e && tkPref(k); if (!pf || edVals[k] === undefined || ks.indexOf(k) >= 0 || tkBestRaw(k) === undefined || !tkState(e)) return; if (Math.abs(tkVal(e) - tkMid(e, pf)) > 1e-6) ks.push(k); })));
+  return ks;
+}
+function tkBestAll(){
+  const keys = tkBestKeys(); if (!keys.length) return;
+  tkPlanSheet('Set the best values', 'Every value below moves to the single best value for this battery, worked out from its cell count and capacity. Untick anything you want to keep. Check that the current limits are not above the rating on the BMS label.', tkBuildFixPlan(keys), () => techRender());
 }
 // Dry run on the in-memory values: find a write order in which every single step passes tkCheck (so level order is
 // never broken mid-change). Returns { order: [{k, raw}], blocked: [{k, raw, why}] }. edVals is restored afterwards.
@@ -4538,7 +4571,7 @@ async function tkRunPlan(plan, title){
 function tkFixAll(){
   const keys = tkFixPlanKeys(); if (!keys.length) return;
   const plan = tkBuildFixPlan(keys);
-  tkPlanSheet('Fix to recommended', 'Sets each flagged value to the middle of its recommended range. Values marked "kept in order" are other levels of the same setting that must move too, so Level 1, 2 and 3 never clash.', plan, () => techRender());
+  tkPlanSheet('Fix to recommended', 'Sets each flagged value to the best value in its recommended range. Values marked "kept in order" are other levels of the same setting that must move too, so Level 1, 2 and 3 never clash.', plan, () => techRender());
 }
 
 /* ===== v101: automatic backups on the phone (last 5) + restore ===== */
@@ -4655,6 +4688,7 @@ $('tkBody').addEventListener('click', ev => {
   else if (a === 'read') edReadAll();
   else if (a === 'backup') edBackup();
   else if (a === 'fixall') tkFixAll();
+  else if (a === 'bestall') tkBestAll();
   else if (a === 'backups') tkBackupSheet();
   else if (a === 'report') tkReport();
   else if (a === 'connect') directToggle().then(() => { techEnter(); });
